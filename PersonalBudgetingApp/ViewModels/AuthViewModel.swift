@@ -16,10 +16,22 @@ final class AuthViewModel {
     var errorMessage: String?
     var isAuthenticated : Bool {token != nil}
     var isLoading = false
-    var token : String?
     var infoMessage: String?
-    
+    var logoutReason : String?
     private let authService = AuthService()
+    
+    private static let tokenKey = "authToken"
+    
+    var token: String? = KeychainHelper.read(AuthViewModel.tokenKey) {
+        didSet {
+            if let token {
+                KeychainHelper.save(token, for: Self.tokenKey)
+            } else {
+                KeychainHelper.delete(Self.tokenKey)
+            }
+        }
+    }
+    
     var failedRules: [PasswordRule] {
         PasswordRule.allCases.filter{!$0.isSatisfied(by: password)}
     }
@@ -39,21 +51,42 @@ final class AuthViewModel {
         isEmailValid &&
         !password.isEmpty
     }
+    var isLoggedIn: Bool {
+        guard let token else { return false }
+        return !JWT.isExpired(token)
+        
+    }
     func login() async {
         isLoading = true
+        errorMessage = nil
+        infoMessage = nil
+        logoutReason = nil
         defer { isLoading = false }
         
         do {
             token = try await authService.login(email: email, password: password)
+            password = ""
             // Save token securely (e.g., Keychain)
-           
+            
         } catch {
-            errorMessage = "Invalid credentials or server error."
+            errorMessage = error.localizedDescription
         }
     }
+    
+    func logout(reason: String? = nil) {
+            
+            token = nil          // removed from Keychain; app switches back to the login screen\
+            
+            KeychainHelper.delete(AuthViewModel.tokenKey)
+            email = ""
+            password = ""
+            logoutReason = reason
+        }
+    
     func register() async {
         isLoading = true
-
+        errorMessage = nil
+        infoMessage = nil
 //        if(canRegister) {
 //            errorMessage = "Confirmation password does not match password"
 //            return

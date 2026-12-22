@@ -68,7 +68,22 @@ struct LoginView: View {
             }
         }.disabled(!auth.canLogin || auth.isLoading)
             .buttonStyle(PrimaryButtonStyle())
-            
+        if let info = auth.infoMessage {
+            Label(info, systemImage: "envelope.badge")
+                .font(.footnote)
+                .foregroundStyle(.black)
+        }
+
+        if let error = auth.errorMessage {
+            Text(error)
+                .font(.footnote)
+                .foregroundStyle(.black)
+        } else if let logoutError = auth.logoutReason {
+            Text(logoutError)
+                .font(.footnote)
+                .foregroundStyle(.black)
+        }
+
     }
 }
 

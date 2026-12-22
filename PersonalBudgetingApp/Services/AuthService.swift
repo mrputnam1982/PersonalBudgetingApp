@@ -18,29 +18,43 @@ struct AuthRequestRegistration: Codable {
 //    let confirmPassword: String
 }
 struct AuthResponse: Codable {
-    let token: String
+    let jwt: String
+    let username: String?
 }
-
+struct MessageResponse: Codable {
+    let message: String
+}
+enum AuthError: LocalizedError {
+    case server(String)
+    var errorDescription: String? {
+        switch self { case .server(let msg): msg }
+    }
+}
 class AuthService {
     private let baseURL = URL(string: "http://localhost:8080/auth")!
-    struct MessageResponse: Codable {
-        let message: String
-    }
+    
     func login(email: String, password: String) async throws -> String {
         var request = URLRequest(url: baseURL.appendingPathComponent("/login"))
-        request.httpMethod = "POST"
+        request.httpMethod = "PUT"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         
         let body = AuthRequestLogin(username: email, password: password)
         request.httpBody = try JSONEncoder().encode(body)
         
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+        guard let http = response as? HTTPURLResponse else {
             throw URLError(.badServerResponse)
         }
         
-        let authResponse = try JSONDecoder().decode(AuthResponse.self, from: data)
-        return authResponse.token
+        guard (200...299).contains(http.statusCode) else {
+           throw AuthError.server(MessageHelper.message(from: data) ?? "Login failed (\(http.statusCode)).")
+       }
+
+       do {
+           return try JSONDecoder().decode(AuthResponse.self, from: data).jwt
+       } catch {
+           throw AuthError.server(MessageHelper.message(from: data) ?? "Unexpected response from the server.")
+       }
     }
     func register(name: String,
                   email: String,
@@ -62,23 +76,15 @@ class AuthService {
         print("REGISTER", http.statusCode, String(data: data, encoding: .utf8) ?? "")
         #endif
 
-        guard (200...299).contains(http .statusCode) else {
-       // use the server's message if it sent one, e.g. "Email already registered"
-       let serverMessage = try? JSONDecoder().decode(MessageResponse.self, from: data).message
-       throw AuthError.server(serverMessage ?? "Registration failed (\(http.statusCode)).")
+        guard (200...299).contains(http.statusCode) else {
+            throw AuthError.server(MessageHelper.message(from: data) ?? "Registration failed (\(http.statusCode)).")
+        }
+
+        return MessageHelper.message(from: data)
+            ?? "Verification email sent to \(email). Check your inbox to activate your account."
    }
 
-   // success: return the server's message if present, else a default
-   return (try? JSONDecoder().decode(MessageResponse.self, from: data).message)
-       ?? "Verification email sent to \(email). Check your inbox to activate your account."
-        let authResponse = try JSONDecoder().decode(AuthResponse.self, from: data)
-        return authResponse.token
-    }
+
     
-    enum AuthError: LocalizedError {
-        case server(String)
-        var errorDescription: String? {
-            switch self { case .server(let msg): msg }
-        }
-    }
+    
 }

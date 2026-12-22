@@ -10,6 +10,8 @@ import SwiftData
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
+    @SwiftUI.Environment(\.scenePhase) private var scenePhase
+    @Environment(AuthViewModel.self) private var auth
     @Query private var items: [Item]
     private let buttonWidth: CGFloat = 100
     var body: some View {
@@ -21,6 +23,13 @@ struct ContentView: View {
                         endPoint: .bottomTrailing
                     ).ignoresSafeArea()
                     VStack(spacing: 0) {
+                        
+                        Button("Logout") {
+                            Task{
+                                auth.logout()
+                            }
+                        }.foregroundStyle(.cyan).frame(maxWidth: .infinity, alignment: .trailing).padding(20)
+                    
                         // Hero
                         VStack {
                             Text("Budgeting App".uppercased())
@@ -61,11 +70,12 @@ struct ContentView: View {
                                 }
                                 .scrollTargetBehavior(.viewAligned)
                                 .safeAreaPadding(.horizontal, max(0, (proxy.size.width - buttonWidth) / 2))
-                                // rest of the landing page content below...
-                            }.padding(10)
                                 .navigationDestination(for: AppContextSelection.self) { section in
                                     destinationView(for: section)
                                 }
+                                // rest of the landing page content below...
+                            }.padding(10)
+                                
                         }
                         //                    .frame(maxWidth: .infinity, maxHeight: 125)
                         .clipped()
@@ -78,15 +88,19 @@ struct ContentView: View {
                             .font(.system(.caption, weight: .medium).width(.expanded))
                         NavigationStack {
                             NavigationLink {
-                                //DetailView()
-                                
+                                ConnectBankView()
                             } label: {
                                 Image(systemName: "plus").resizable().frame(width: 50, height: 50) .kerning(1).foregroundStyle(.black)
                             }
                            
                         }
                     }
+                }.onChange(of: scenePhase) { _, phase in
+                    if phase == .active, let token = auth.token, JWT.isExpired(token) {
+                        auth.logout(reason: "Session expired, please log in again.")
+                    }
                 }
+                
             
         }
     }
@@ -94,8 +108,11 @@ struct ContentView: View {
     @ViewBuilder
     private func destinationView(for section: AppContextSelection) -> some View {
         switch section {
+            case .accounts, .budgets, .goals, .reports, .settings:
+                AccountsView()
             
-        case .accounts, .transactions, .budgets, .goals, .reports, .settings: AccountsView()
+            case .transactions:
+                TransactionsView()
             //        case .transactions: TransactionsView()
             //        case .budgets: BudgetsView()
             //        case .goals: GoalsView()

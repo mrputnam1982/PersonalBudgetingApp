@@ -10,6 +10,15 @@ import SwiftData
 
 @main
 struct PersonalBudgetingApp: App {
+    @State private var auth: AuthViewModel
+    @State private var plaid : PlaidLinkViewModel
+    
+    init() {
+        let auth = AuthViewModel()
+        _auth = State(initialValue: auth)
+        _plaid = State(initialValue: PlaidLinkViewModel(auth: auth))
+    }
+    
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             Item.self,
@@ -25,8 +34,20 @@ struct PersonalBudgetingApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-        }
-        .modelContainer(sharedModelContainer)
+            if(auth.isAuthenticated && auth.isLoggedIn) {
+                ContentView()
+            }
+            else {
+                LoginAndRegistrationView()
+            }
+        }.environment(auth)
+            .environment(plaid)
+            .modelContainer(sharedModelContainer)
+            .onChange(of: auth.isLoggedIn, { _, loggedIn in
+                if !loggedIn {
+                    plaid.reset()
+                }
+                
+            })
     }
 }
